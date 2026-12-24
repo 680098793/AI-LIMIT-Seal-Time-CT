@@ -1,0 +1,751 @@
+<?xml version='1.0' encoding='utf-8'?>
+<CheatTable CheatEngineTableVersion="45">
+  <CheatEntries>
+    <CheatEntry>
+      <ID>1337263034</ID>
+      <Description>"消耗品效果无限时间"</Description>
+      <Color>0000FF</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>{ Game   : AI-LIMIT.exe
+  Version: 1.2.004 (Steam build 25457783)
+  Author : aylz00 (original script) - expanded &amp; re-anchored for v1.2.004
+  Notes  : (1) Player.AddWeaponEnchants entry: xmm2 = float time argument set to 999999.
+               Prologue now uses sub rsp,60 / extra xmm saves.
+           (2) Buff.OverlayOneTime (stabilizer buff, Buff_SteadyForceChange = 72):
+               hook at overlay entry. When Buff.Model.BuffID ([rax+14]) == 72, force
+               Buff.MaxTime ([rcx+1C]) and Buff.LastTime ([rcx+18]) to 999999 seconds.
+               The original OverlayOneTime then copies MaxTime -&gt; LastTime as usual.
+               This path also runs when an already-active buff is refreshed.
+               Overwritten prologue (sub rsp,28; mov rax,[rcx+28]) is replayed in the cave.
+           Both patches are applied/restored together by this entry.
+}
+[ENABLE]
+aobscanmodule(wqfmwxsj,GameAssembly.dll,48 89 5C 24 08 57 48 83 EC 60 80 3D 20 EA 90 02 00 8B FA 0F 29 74 24 50 48 8B D9 0F 29 7C 24 40 0F 28 F3 0F 28 FA 75 13)
+assert(wqfmwxsj,48 89 5C 24 08 57 48 83 EC 60 80 3D)
+alloc(newmem,$1000,wqfmwxsj)
+label(code return ETime)
+registersymbol(ETime)
+newmem:
+  movss xmm2,[ETime]
+code:
+  mov [rsp+08],rbx
+  jmp return
+
+ETime:
+  dd (float)999999
+
+wqfmwxsj:
+  jmp newmem
+return:
+registersymbol(wqfmwxsj)
+
+aobscanmodule(buffoverlay,GameAssembly.dll,48 83 EC 28 48 8B 41 28 4C 8B C9 48 85 C0 74 6C F3 0F 10 48 34)
+assert(buffoverlay,48 83 EC 28 48 8B 41 28 4C 8B C9 48 85 C0 74 6C)
+alloc(newmem2,$1000,buffoverlay)
+label(overreturn StInf skipst)
+registersymbol(StInf)
+newmem2:
+  mov rax,[rcx+28]
+  test rax,rax
+  je skipst
+  cmp dword ptr [rax+14], #72
+  jne skipst
+  mov r8d,[StInf]
+  mov [rcx+1C],r8d
+  mov [rcx+18],r8d
+skipst:
+  sub rsp,0x28
+  mov rax,[rcx+28]
+  jmp overreturn
+
+StInf:
+  dd (float)999999
+
+buffoverlay:
+  jmp newmem2
+  nop 3
+overreturn:
+registersymbol(buffoverlay)
+
+[DISABLE]
+wqfmwxsj:
+  db 48 89 5C 24 08
+buffoverlay:
+  db 48 83 EC 28 48 8B 41 28
+unregistersymbol(wqfmwxsj)
+unregistersymbol(ETime)
+unregistersymbol(buffoverlay)
+unregistersymbol(StInf)
+dealloc(newmem)
+dealloc(newmem2)
+</AssemblerScript>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>1337263043</ID>
+      <Description>"BUFF时间无限(穿刺爪/先驱之誓)"</Description>
+      <Options moHideChildren="1" />
+      <Color>0000FF</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>{ Game   : AI-LIMIT.exe
+  Version: 1.2.004 (Steam build 25457783)
+  Author : aylz00 (original script) - reworked to infinite buff time for v1.2.004 (r3)
+  Notes  : Hook at Buff.Refresh entry (0x2B29C00), which is invoked every fixed tick
+           through the delegate registered by Buff.Start. rcx = Buff instance,
+           [rcx+28] = Buff.Model (BuffDefine), [Model+14] = BuffID.
+           Target buffs (names from the live v1.2.004 BuffDefine table):
+             Buff_NecroSkill  = 75  (table name: 死灵能力, 20s, 穿刺爪的持续 BUFF)
+             Buff_PioneerOath = 90  (table name: 先驱之誓加攻, 30s)
+           On EVERY tick, if the instance's BuffID is 75 or 90, force
+             Buff.MaxTime ([rcx+1C]) and Buff.LastTime ([rcx+18]) = 999999.0f
+           BEFORE the original Refresh logic. This works for newly applied buffs,
+           already-active buffs (even when enabled mid-buff) and re-applied/refreshed
+           buffs, because it does not depend on Buff.Start being executed again.
+           The overwritten prologue (push rbx; sub rsp,40) is replayed in the cave.
+           All other buffs take the original path with only read-only checks.
+           No child entries / no symbols are exposed to the table.
+}
+[ENABLE]
+aobscanmodule(buffsjbj,GameAssembly.dll,40 53 48 83 EC 40 80 3D E8 A8 8E 02 00 48 8B D9 75 13 48 8D 0D A7 62 5C 02)
+assert(buffsjbj,40 53 48 83 EC 40 80 3D E8 A8 8E 02 00 48 8B D9 75 13)
+alloc(newmem,$1000,buffsjbj)
+label(code setinf return InfTime)
+
+newmem:
+  mov rax,[rcx+28]
+  test rax,rax
+  je code
+  mov edx,[rax+14]
+  cmp edx,#75
+  je setinf
+  cmp edx,#90
+  je setinf
+  jmp code
+setinf:
+  mov eax,[InfTime]
+  mov [rcx+1C],eax
+  mov [rcx+18],eax
+code:
+  push rbx
+  sub rsp,0x40
+  jmp return
+
+InfTime:
+  dd (float)999999
+
+buffsjbj:
+  jmp newmem
+  nop 1
+return:
+registersymbol(buffsjbj)
+
+[DISABLE]
+buffsjbj:
+  db 40 53 48 83 EC 40
+unregistersymbol(buffsjbj)
+dealloc(newmem)
+</AssemblerScript>
+      <CheatEntries>
+            </CheatEntries>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>1337264002</ID>
+      <Description>"常刻印自选(右键更改脚本编辑代码; 代码见常刻印代码表)"</Description>
+      <Color>0000FF</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>{ Game   : AI-LIMIT.exe
+  Version: 1.2.004 (Steam build 25457783)
+  Notes  : Extra Normal Seals stay active without occupying equipment slots.
+
+           HOW TO USE
+           1) Right-click this table entry -&gt; Change script (edit script).
+              Near the bottom of [ENABLE] find the editable code list:
+                  SealPickCodes:
+                    dd #0
+              Replace #0 with decimal codes from the seal code table, separated
+              by commas, and keep a final #0 terminator. Example:
+                  dd #2001, #2002, #2004, #0
+              (# means decimal in Cheat Engine Auto Assembler; bare numbers are hex.)
+              Only seals ALREADY OWNED by the current save can be activated;
+              unowned codes are ignored. The public default list is empty.
+           2) Click OK. Tick this entry at the title screen BEFORE loading your save,
+              then enter the game. If you are already inside a loaded save, untick and
+              tick this entry again to apply the edited list on the next fixed update.
+           3) To change the list during the same game session:
+              right-click -&gt; Change script -&gt; edit the dd line -&gt; OK -&gt;
+              untick and tick this entry again. Old extras not in the new list are
+              removed, and newly selected owned seals are added automatically.
+           NOTES
+            * Normal seals in the 5 equip slots keep working normally; the list only
+              controls EXTRA active Normal Seals and does not unequip game slots.
+            * Main / Pro seals are not modified by the picker.
+            * Teleport: extras are removed before the scene transfer and reapplied
+              after the transfer completes, to avoid carrying stale effects into
+              loading/unloading.
+            * Unticking restores the 5 hooked code sites. Already attached extras
+              remain on the Player until the next reconcile/reload.
+            * Requires 64-bit Cheat Engine and AI-LIMIT v1.2.004 (Steam build 25457783).
+            * For single-player / offline use only. Back up your save files.
+}
+[ENABLE]
+// v1.2.004 fixed module+offset hook sites (no AOB scan on enable, so re-check works
+// repeatedly in one game session even after code bytes were temporarily hooked).
+define(seal_load_branch,GameAssembly.dll+2D47E9B)
+define(seal_add_entry,GameAssembly.dll+2B052B0)
+define(seal_remove_entry,GameAssembly.dll+2B17D20)
+define(seal_transfer_entry,GameAssembly.dll+2D515B0)
+define(seal_player_fixedupdate_entry,GameAssembly.dll+2B157C0)
+alloc(newmem,$1000,seal_load_branch)
+label(load_hook add_hook remove_hook teleport_hook fixedupdate_hook)
+label(load_loop_back)
+label(EnsureSeals es_have_player es_have_manager es_loop es_next es_sel_scan es_sel_found es_finish es_done)
+label(RemoveExtras re_have_player re_have_manager re_loop re_scan_player re_next re_scan_eq re_eq_next re_not_equipped re_finish re_done)
+label(add_entry_scan add_entry_orig add_entry_dup add_after_record)
+label(remove_entry_orig remove_entry_skip remove_scan)
+label(fixedupdate_orig)
+label(g_player g_manager g_in_ensure g_force_remove g_need_reapply protected_count protected_list SealPickCodes)
+
+newmem:
+load_hook:
+  cmp ebx,6
+  jl load_loop_back
+  mov [g_manager],rbp
+  call EnsureSeals
+  jmp GameAssembly.dll+2D47EA1
+load_loop_back:
+  jmp GameAssembly.dll+2D47CE0
+
+// ---------------------------------------------------------------------------
+// EnsureSeals: add every selected owned NormalSealAbility via Player.AddSealAbility.
+// Uses g_player, g_manager. Preserves all nonvolatile registers.
+// Caller must have rsp%16==0 before call (Windows x64 ABI).
+// ---------------------------------------------------------------------------
+EnsureSeals:
+  push rbx
+  push rbp
+  push rsi
+  push rdi
+  push r12
+  push r13
+  push r14
+  push r15
+  sub rsp,8
+  mov r13,[g_player]
+  test r13,r13
+  jne es_have_player
+  // Freshly enabled script: rediscover Player from static LocalPlayerController chain +0x48.
+  mov rax,[GameAssembly.dll+514F010]
+  test rax,rax
+  je es_done
+  mov rax,[rax+20]
+  test rax,rax
+  je es_done
+  mov rax,[rax+C0]
+  test rax,rax
+  je es_done
+  mov rax,[rax+10]
+  test rax,rax
+  je es_done
+  mov rax,[rax+B8]
+  test rax,rax
+  je es_done
+  mov rax,[rax]
+  test rax,rax
+  je es_done
+  mov r13,[rax+48]
+  test r13,r13
+  je es_done
+  mov [g_player],r13
+es_have_player:
+  mov rbp,[g_manager]
+  test rbp,rbp
+  jne es_have_manager
+  // Freshly enabled script: rediscover SealManager from static holder chain.
+  mov rax,[GameAssembly.dll+50C73E0]
+  test rax,rax
+  je es_done
+  mov rax,[rax+B8]
+  test rax,rax
+  je es_done
+  mov rbp,[rax]
+  test rbp,rbp
+  je es_done
+  mov [g_manager],rbp
+es_have_manager:
+  mov dword ptr [protected_count],0
+  mov dword ptr [g_in_ensure],1
+  mov dword ptr [g_need_reapply],0
+  mov rax,[rbp+10]
+  test rax,rax
+  je es_finish
+  mov edx,[rax+20]
+  test edx,edx
+  jle es_finish
+  mov r14,[rax+18]
+  test r14,r14
+  je es_finish
+  add r14,30
+  mov ebx,edx
+es_loop:
+  test ebx,ebx
+  jle es_finish
+  mov rdx,[r14]
+  test rdx,rdx
+  je es_next
+  mov eax,[rdx+50]
+  dec eax
+  cmp eax,#39
+  ja es_next
+  mov r15,rdx
+  mov rsi,[r14-8]
+  test rsi,rsi
+  je es_next
+  cmp dword ptr [rsi+10],#16
+  jne es_next
+  mov eax,dword ptr [rsi+2C]
+  and eax,FFFF
+  sub eax,#48
+  imul eax,eax,3E8
+  mov ecx,dword ptr [rsi+2E]
+  and ecx,FFFF
+  sub ecx,#48
+  imul ecx,ecx,64
+  add eax,ecx
+  mov ecx,dword ptr [rsi+30]
+  and ecx,FFFF
+  sub ecx,#48
+  imul ecx,ecx,0A
+  add eax,ecx
+  mov ecx,dword ptr [rsi+32]
+  and ecx,FFFF
+  sub ecx,#48
+  add eax,ecx
+  cmp eax,#2000
+  jb es_next
+  cmp eax,#2999
+  ja es_next
+  lea rdi,[SealPickCodes]
+es_sel_scan:
+  mov edx,[rdi]
+  test edx,edx
+  je es_next
+  cmp edx,eax
+  je es_sel_found
+  add rdi,4
+  jmp es_sel_scan
+es_sel_found:
+  mov rdx,r15
+  mov rcx,r13
+  xor r8d,r8d
+  call GameAssembly.dll+2B052B0
+es_next:
+  add r14,18
+  dec ebx
+  jmp es_loop
+es_finish:
+  mov dword ptr [g_in_ensure],0
+es_done:
+  add rsp,8
+  pop r15
+  pop r14
+  pop r13
+  pop r12
+  pop rdi
+  pop rsi
+  pop rbp
+  pop rbx
+  ret
+
+// ---------------------------------------------------------------------------
+// Add hook
+// ---------------------------------------------------------------------------
+add_hook:
+  mov [g_player],rcx
+  test rdx,rdx
+  je add_entry_orig
+  mov eax,[rdx+50]
+  dec eax
+  cmp eax,#39
+  ja add_entry_orig
+  cmp dword ptr [g_in_ensure],0
+  je add_after_record
+  mov r10d,[protected_count]
+  cmp r10d,#63
+  jae add_after_record
+  lea r11,[protected_list]
+  mov [r11+r10*8],rdx
+  inc r10d
+  mov [protected_count],r10d
+add_after_record:
+  mov r10,[rcx+230]
+  test r10,r10
+  je add_entry_orig
+  mov r11,[r10+10]
+  test r11,r11
+  je add_entry_orig
+  mov r9d,[r10+18]
+  test r9d,r9d
+  jle add_entry_orig
+  xor eax,eax
+add_entry_scan:
+  cmp rax,r9
+  jae add_entry_orig
+  mov r8,[r11+rax*8+20]
+  cmp r8,rdx
+  je add_entry_dup
+  inc rax
+  jmp add_entry_scan
+add_entry_orig:
+  mov [rsp+8],rbx
+  jmp GameAssembly.dll+2B052B5
+add_entry_dup:
+  ret
+
+// ---------------------------------------------------------------------------
+// Remove hook: protected selected normals stay active on ordinary unequip,
+// unless g_force_remove!=0 (teleport cleanup uses original removal).
+// ---------------------------------------------------------------------------
+remove_hook:
+  test rdx,rdx
+  je remove_entry_orig
+  cmp dword ptr [g_force_remove],0
+  jne remove_entry_orig
+  mov eax,[rdx+50]
+  dec eax
+  cmp eax,#39
+  ja remove_entry_orig
+  mov r9d,[protected_count]
+  test r9d,r9d
+  jle remove_entry_orig
+  lea r10,[protected_list]
+  xor r8d,r8d
+remove_scan:
+  cmp r8d,r9d
+  jae remove_entry_orig
+  cmp qword ptr [r10+r8*8],rdx
+  je remove_entry_skip
+  inc r8d
+  jmp remove_scan
+remove_entry_orig:
+  mov [rsp+8],rbx
+  jmp GameAssembly.dll+2B17D25
+remove_entry_skip:
+  ret
+
+// ---------------------------------------------------------------------------
+// RemoveExtras: remove NormalSealAbility entries in Player+0x230 that are NOT
+// currently equipped (not a valid value in SealManager.SealAbilities [manager+0x20]).
+// Keeps Pro/other abilities and equipped normals untouched.
+// Sets g_need_reapply=1 when it finishes with valid g_player/g_manager.
+// ---------------------------------------------------------------------------
+RemoveExtras:
+  push rbx
+  push rbp
+  push rsi
+  push rdi
+  push r12
+  push r13
+  push r14
+  push r15
+  sub rsp,8
+  mov r13,[g_player]
+  test r13,r13
+  jne re_have_player
+  mov rax,[GameAssembly.dll+514F010]
+  test rax,rax
+  je re_done
+  mov rax,[rax+20]
+  test rax,rax
+  je re_done
+  mov rax,[rax+C0]
+  test rax,rax
+  je re_done
+  mov rax,[rax+10]
+  test rax,rax
+  je re_done
+  mov rax,[rax+B8]
+  test rax,rax
+  je re_done
+  mov rax,[rax]
+  test rax,rax
+  je re_done
+  mov r13,[rax+48]
+  test r13,r13
+  je re_done
+  mov [g_player],r13
+re_have_player:
+  mov rbp,[g_manager]
+  test rbp,rbp
+  jne re_have_manager
+  mov rax,[GameAssembly.dll+50C73E0]
+  test rax,rax
+  je re_done
+  mov rax,[rax+B8]
+  test rax,rax
+  je re_done
+  mov rbp,[rax]
+  test rbp,rbp
+  je re_done
+  mov [g_manager],rbp
+re_have_manager:
+  mov dword ptr [g_force_remove],1
+re_loop:
+  mov rax,[r13+230]
+  test rax,rax
+  je re_finish
+  mov ecx,[rax+18]
+  test ecx,ecx
+  jle re_finish
+  xor r12d,r12d
+re_scan_player:
+  cmp r12d,ecx
+  jae re_finish
+  mov rax,[r13+230]
+  test rax,rax
+  je re_finish
+  mov rdx,[rax+10]
+  test rdx,rdx
+  je re_finish
+  mov r15,[rdx+r12*8+20]
+  test r15,r15
+  je re_next
+  mov eax,[r15+50]
+  dec eax
+  cmp eax,#39
+  ja re_next
+  // membership test against SealManager.SealAbilities dict
+  mov rsi,[rbp+20]
+  test rsi,rsi
+  je re_not_equipped
+  mov rdi,[rsi+18]
+  test rdi,rdi
+  je re_not_equipped
+  mov ebx,[rsi+20]
+  test ebx,ebx
+  jle re_not_equipped
+  lea r11,[rdi+20]
+  xor r14d,r14d
+re_scan_eq:
+  cmp r14d,ebx
+  jae re_not_equipped
+  cmp dword ptr [r11],0
+  jl re_eq_next
+  cmp qword ptr [r11+10],r15
+  je re_next
+re_eq_next:
+  add r11,18
+  inc r14d
+  jmp re_scan_eq
+re_not_equipped:
+  mov rcx,r13
+  mov rdx,r15
+  xor r8d,r8d
+  call GameAssembly.dll+2B17D20
+  jmp re_loop
+re_next:
+  inc r12d
+  mov rax,[r13+230]
+  test rax,rax
+  je re_finish
+  mov ecx,[rax+18]
+  jmp re_scan_player
+re_finish:
+  mov dword ptr [g_force_remove],0
+  mov dword ptr [protected_count],0
+  mov dword ptr [g_need_reapply],1
+re_done:
+  add rsp,8
+  pop r15
+  pop r14
+  pop r13
+  pop r12
+  pop rdi
+  pop rsi
+  pop rbp
+  pop rbx
+  ret
+
+// ---------------------------------------------------------------------------
+// Teleport entry hook (BranchView.TransferByModel after fade): preserve volatile args,
+// cleanup extras, replay prologue. Original sets [SealManager+0x5D]=1 during transfer.
+// ---------------------------------------------------------------------------
+teleport_hook:
+  push rax
+  push rcx
+  push rdx
+  push r8
+  push r9
+  push r10
+  push r11
+  call RemoveExtras
+  pop r11
+  pop r10
+  pop r9
+  pop r8
+  pop rdx
+  pop rcx
+  pop rax
+  mov [rsp+8],rbx
+  jmp GameAssembly.dll+2D515B5
+
+// ---------------------------------------------------------------------------
+// Player.OnFixedUpdate entry hook: reapply extras once after teleport.
+// ---------------------------------------------------------------------------
+fixedupdate_hook:
+  cmp dword ptr [g_need_reapply],0
+  je fixedupdate_orig
+  cmp qword ptr [g_player],0
+  je fixedupdate_orig
+  cmp qword ptr [g_manager],0
+  je fixedupdate_orig
+  mov rax,[GameAssembly.dll+514F010]
+  test rax,rax
+  je fixedupdate_orig
+  mov rax,[rax+20]
+  test rax,rax
+  je fixedupdate_orig
+  mov rax,[rax+C0]
+  test rax,rax
+  je fixedupdate_orig
+  mov rax,[rax+10]
+  test rax,rax
+  je fixedupdate_orig
+  mov rax,[rax+B8]
+  test rax,rax
+  je fixedupdate_orig
+  mov rax,[rax]
+  test rax,rax
+  je fixedupdate_orig
+  cmp byte ptr [rax+5D],0
+  jne fixedupdate_orig
+  push rax
+  push rcx
+  push rdx
+  push r8
+  push r9
+  push r10
+  push r11
+  call RemoveExtras
+  call EnsureSeals
+  pop r11
+  pop r10
+  pop r9
+  pop r8
+  pop rdx
+  pop rcx
+  pop rax
+fixedupdate_orig:
+  push rbx
+  sub rsp,20
+  jmp GameAssembly.dll+2B157C6
+
+g_player:
+  dq 0
+g_manager:
+  dq 0
+g_in_ensure:
+  dd 0
+g_force_remove:
+  dd 0
+g_need_reapply:
+  dd 1
+protected_count:
+  dd 0
+protected_list:
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+  dq 0
+SealPickCodes:
+  dd #0
+
+seal_load_branch:
+  jmp load_hook
+  nop 1
+seal_add_entry:
+  jmp add_hook
+seal_remove_entry:
+  jmp remove_hook
+seal_transfer_entry:
+  jmp teleport_hook
+  nop 1
+seal_player_fixedupdate_entry:
+  jmp fixedupdate_hook
+  nop 1
+
+[DISABLE]
+seal_load_branch:
+  db 0F 8C 3F FE FF FF
+seal_add_entry:
+  db 48 89 5C 24 08
+seal_remove_entry:
+  db 48 89 5C 24 08
+seal_transfer_entry:
+  db 48 89 5C 24 08
+seal_player_fixedupdate_entry:
+  db 40 53 48 83 EC 20
+dealloc(newmem)
+</AssemblerScript>
+    </CheatEntry>
+  </CheatEntries>
+  <UserdefinedSymbols />
+</CheatTable>
